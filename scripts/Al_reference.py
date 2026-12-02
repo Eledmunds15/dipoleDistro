@@ -12,7 +12,7 @@ from pathlib import Path
 # ==============================================================================
 # Paths & Options
 # ==============================================================================
-OUTPUT_PATH = Path("output_Al_reference")
+OUTPUT_PATH = Path("../output/output_Al_reference")
 OUTPUT_PATH.mkdir(parents=True, exist_ok=True)
 
 # ==============================================================================
