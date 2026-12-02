@@ -9,9 +9,7 @@ from scipy.optimize import root
 def init_grid(T, sigma_over_G, p):
     """Compute temperature dependent shear modulus and initialise the grid for dipole distribution"""
 
-    G = (
-        p["G_300"] * (1.0 - 0.5 * (T - 300.0) / p["T_m"])
-    )  # From H.J. Frost, M.F. Ashby, Deformation-Mechanism Maps, Pergamon  Press, Oxford, 1982
+    G = g_modulus(T, p)
     b = p["b"]
 
     sigma = sigma_over_G * G
@@ -221,3 +219,12 @@ def find_steady_state(T, sig_over_G, p, u_guess=None, t_end=1e10, verbose=False)
         grid=grid,
         sigma=sigma,
     )
+
+# ==============================================================================
+# Physics Equations
+# ==============================================================================
+
+def g_modulus(T, p):
+    """H.J. Frost, M.F. Ashby, Deformation-Mechanism Maps, Pergamon  Press, Oxford, 1982"""
+    return p["G_300"] * (1.0 - 0.5 * (T - 300.0) / p["T_m"])
+
