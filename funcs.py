@@ -1,0 +1,223 @@
+import numpy as np
+from scipy.integrate import solve_ivp
+from scipy.optimize import root
+
+# ==============================================================================
+# Main Loop
+# ==============================================================================
+
+def init_grid(T, sigma_over_G, p):
+    """Compute temperature dependent shear modulus and initialise the grid for dipole distribution"""
+
+    G = (
+        p["G_300"] * (1.0 - 0.5 * (T - 300.0) / p["T_m"])
+    )  # From H.J. Frost, M.F. Ashby, Deformation-Mechanism Maps, Pergamon  Press, Oxford, 1982
+    b = p["b"]
+
+    sigma = sigma_over_G * G
+
+    tau = sigma / p["M"]
+
+    h_spon = p["h_spon_factor"] * b
+    h_hat = (G * b) / (8.0 * np.pi * (1.0 - p["nu"]) * tau)
+
+    if h_hat <= h_spon:
+        raise ValueError(f"Applied stress {sigma}Pa exceeds dipole stability")
+
+    delta = h_hat / h_spon
+    i = np.arange(1, p["N_dip"] + 1)
+
+    h_l = h_spon * (delta) ** ((i - 1) / p["N_dip"])
+    h_u = h_spon * (delta) ** ((i) / p["N_dip"])
+    dh = h_u - h_l
+
+    return G, tau, h_spon, h_hat, delta, h_l, h_u, dh, sigma
+
+
+def compute_kinetics(rho_sgl, chi, T, grid_data, p):
+    """Compute densities, climb velocity array v_c, glide velocity, v_g, and shear rate gamma_dot"""
+
+    G, tau, h_spon, h_hat, delta, h_l, h_u, dh, sigma = grid_data
+
+    b = p["b"]
+    k_B = p["k_B"]
+    N_g = p["N_g"]
+
+    # Get the total desities of dislocations
+    rho_dip = np.sum(chi * dh)  # Eq. 2 (chi = drho_dip/dh)
+    rho_tot = rho_sgl + rho_dip
+
+    # Mean Free Path
+    Lambda = p["k_Lambda"] * (rho_tot**-0.5)  # Eq. 8
+
+    # Effective thermal stress
+    tau_eff = max(tau - p["alpha"] * G * b * (rho_tot) ** 0.5, 0)
+
+    # Calculate the glide velocity
+    if tau_eff <= 0.0:
+        v_g = 0.0
+    else:
+        ell0_sq = 1.0 / ((rho_sgl + 0.5 * rho_dip) * (N_g - 1) / N_g)
+        ell0 = ell0_sq**0.5
+
+        ell = ell0 * ((G * b) / (tau_eff * ell0)) ** (1 / 3)
+
+        delta_x = b  # width of forest dislocation is equal to burgers vector
+        delta_G0 = p["F_hat_box"] * delta_x
+
+        v_g1 = p["nu_g"] * (ell0_sq / ell) * np.exp((-1 * delta_G0) / (k_B * T))
+        # v_g2 = np.exp((tau_eff*b*ell*delta_x)/(k_B*T))-(np.exp((tau_eff*b)/(k_B*T))*(ell*delta_x-ell0_sq))
+        v_g2 = np.exp(tau_eff * b * ell * delta_x / (k_B * T)) - np.exp(
+            tau_eff * b * (ell * delta_x - ell0_sq) / (k_B * T)
+        )
+
+        v_g = v_g1 * v_g2  # Eq. 11
+        v_g = max(v_g, 0.0)  # Make sure that glide velocity can't be negative
+
+    gamma_dot = p["f_mob"] * rho_sgl * b * v_g  # Eq. 13
+
+    D_SD = p["D0"] * np.exp(-p["Q_SD"] / (k_B * T))
+
+    v_c1 = p["A_prime"] / (2 * np.pi * (1 - p["nu"]))
+    v_c2 = np.exp((-1 * G * b**3) / (10 * k_B * T)) + (
+        2 * (N_g - 1) * Lambda * b * rho_tot
+    ) / (N_g)
+
+    # v_c3 = (p['gamma_SF']**2*D_SD*b*np.log(delta))/(G*k_B*T*(h_u-h_l)) #
+    v_c3 = (p["gamma_SF"] ** 2 * D_SD * b * np.log(h_u / h_l)) / (
+        G * k_B * T * (h_u - h_l)
+    )
+
+    v_c = v_c1 * v_c2 * v_c3  # Eq. 10
+
+    return rho_dip, rho_tot, Lambda, v_g, gamma_dot, v_c
+
+
+def compute_dydt(rho_sgl, chi, T, grid_data, p):
+    """Time derivatives of rho_sgl and chi_i (Eqs. 6-7, discretized as in Appendix A)."""
+    G, tau, h_spon, h_hat, delta, h_l, h_u, dh, sigma = grid_data
+    b, N_g = p["b"], p["N_g"]
+    a = 0.9  # damping factor (footnote 2)
+
+    rho_dip, rho_tot, Lambda, v_g, gamma_dot, v_c = compute_kinetics(
+        rho_sgl, chi, T, grid_data, p
+    )
+
+    pref = 2.0 * gamma_dot / (b * N_g)  # common glide prefactor 2*gamma_dot/(b N_g)
+
+    # Bin edges in reduced height r = h/h_hat
+    r_u = h_u / h_hat
+    r_l = h_l / h_hat
+    dr = r_u - r_l
+    dln = np.log((1.0 - a * r_u) / (1.0 - a * r_l))  # Δ ln(1 - a r) across each bin
+
+    # ---------- chi_i : glide-induced reactions (Eq. 6 bracket, bin-averaged) ----------
+    bin_rho = chi * dh  # dipole density in each bin
+    wider = np.cumsum(bin_rho[::-1])[::-1] - bin_rho  # sum over k > i
+    exchange_gain = wider + 0.5 * bin_rho  # <∫_h^ĥ chi dh'> over bin i
+
+    # <h / (1 - a h/ĥ)> over bin i  = exchange loss + decomposition loss
+    h_eff = h_hat * (-1.0 / a - dln / (a**2 * dr))
+
+    dchi_glide = pref * (rho_sgl + exchange_gain - chi * h_eff)
+
+    # ---------- chi_i : climb (upwind flux toward smaller h) ----------
+    flux = chi * v_c  # flux through lower edge of bin i
+    flux_in = np.append(flux[1:], 0.0)  # from bin i+1; nothing above ĥ
+    dchi_climb = 2.0 * (flux_in - flux) / dh  # outflow of bin 1 = annihilation
+
+    dchi_dt = dchi_glide + dchi_climb
+
+    # ---------- rho_sgl (Eq. 7) ----------
+    gen = N_g / (2.0 * Lambda)  # generation
+    form = -h_hat * rho_sgl  # dipole formation
+    # ∫_bin r (1/(1 - a r) - 1) dr, times ĥ² to return to h
+    w = -(dr / a + dln / a**2 + 0.5 * (r_u**2 - r_l**2))
+    decomp = h_hat**2 * np.sum(chi * w)  # decomposition -> singles
+
+    drho_sgl_dt = pref * (gen + form + decomp)
+
+    return drho_sgl_dt, dchi_dt
+
+
+def find_steady_state(T, sig_over_G, p, u_guess=None, t_end=1e10, verbose=False):
+    """
+    Steady state at (T, sigma/G).
+
+    1. Integrate the ODEs in log variables u = ln[rho_sgl, chi_1..chi_N] until
+       the transient has died out (skipped if a warm-start guess u_guess is given).
+    2. Refine with a root-find on the scaled log-space rates.
+
+    Returns a dict, or None if no valid (flowing) steady state was found.
+    """
+    grid = init_grid(T, sig_over_G, p)
+    G, tau, h_spon, h_hat, delta, h_l, h_u, dh, sigma = grid
+    N = p["N_dip"]
+
+    def dudt(u):
+        y = np.exp(np.clip(u, -200.0, 200.0))
+        drho, dchi = compute_dydt(y[0], y[1:], T, grid, p)
+        return np.concatenate(([drho], dchi)) / y
+
+    def residual(u):
+        # Scale by a characteristic rate so glide- and climb-dominated
+        # states are judged on the same footing (dimensionless residual).
+        y = np.exp(np.clip(u, -200.0, 200.0))
+        *_, gdot, v_c = compute_kinetics(y[0], y[1:], T, grid, p)
+        scale = max(
+            2.0 * gdot / (p["b"] * p["N_g"]) * h_hat, np.max(2.0 * v_c / dh), 1e-30
+        )
+        return dudt(u) / scale
+
+    # ---- Stage 1: time integration from a low-density start ----
+    if u_guess is None:
+        rho_taylor = (tau / (p["alpha"] * G * p["b"])) ** 2
+        rho_sgl0 = 0.01 * rho_taylor
+        chi0 = np.full(N, 1e-6 * rho_sgl0 / (h_hat - h_spon))
+        u0 = np.log(np.concatenate(([rho_sgl0], chi0)))
+
+        sol = solve_ivp(
+            lambda t, u: dudt(u), (0.0, t_end), u0, method="Radau", rtol=1e-6, atol=1e-8
+        )
+        if not sol.success:
+            if verbose:
+                print("integration failed:", sol.message)
+            return None
+        u_guess = sol.y[:, -1]
+
+    # ---- Stage 2: root refinement ----
+    sol_r = root(residual, u_guess, method="hybr", tol=1e-12)
+    u_ss = sol_r.x if sol_r.success else u_guess
+    res = np.max(np.abs(residual(u_ss)))
+
+    # ---- Evaluate the state ----
+    y = np.exp(u_ss)
+    rho_sgl, chi = y[0], y[1:]
+    rho_dip, rho_tot, Lambda, v_g, gamma_dot, v_c = compute_kinetics(
+        rho_sgl, chi, T, grid, p
+    )
+    tau_star = tau - p["alpha"] * G * p["b"] * np.sqrt(rho_tot)
+    eps_dot = gamma_dot / p["M"]
+
+    # Reject the trivial hardened state (tau* = 0 -> no flow) and unconverged results
+    if tau_star <= 0 or eps_dot < 1e-20 or res > 1e-6:
+        if verbose:
+            print(
+                f"rejected: tau*={tau_star:.3e}, eps_dot={eps_dot:.3e}, residual={res:.1e}"
+            )
+        return None
+
+    return dict(
+        T=T,
+        sig_over_G=sig_over_G,
+        eps_dot=eps_dot,
+        rho_sgl=rho_sgl,
+        rho_dip=rho_dip,
+        rho_tot=rho_tot,
+        chi=chi,
+        tau_star=tau_star,
+        residual=res,
+        u=u_ss,
+        grid=grid,
+        sigma=sigma,
+    )
