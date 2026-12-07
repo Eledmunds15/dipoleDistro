@@ -14,7 +14,8 @@ PARAMS_BCC = {
     "b": np.sqrt(3.0) * _a / 2.0,  # Burgers vector [m]
     "Omega": _a**3 / 2.0,          # atomic volume [m^3]
     "G_300": 80e9,                 # shear modulus at 300 K [Pa]
-    "T_m": 1800.0,                 # melting temperature [K]
+    "G_T_coeff": 0.5,              # -(T_m/G_300) dG/dT
+    "T_m": 1800.0,                # melting temperature [K]
     "nu": 0.29,                    # Poisson's ratio
     "M": 3.06,                     # Taylor factor
 

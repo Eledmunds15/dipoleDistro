@@ -11,7 +11,8 @@ PARAMS_TEST = {
     "b": 0.286e-9,            # Burgers vector [m]
     "Omega": 1.66e-29,        # atomic volume [m^3]
     "G_300": 25.4e9,          # shear modulus at 300 K [Pa]
-    "T_m": 933.0,             # melting temperature [K]
+    "G_T_coeff": 0.5,         # -(T_m/G_300) dG/dT
+    "T_m": 933.0,            # melting temperature [K]
     "nu": 0.34,               # Poisson's ratio
     "M": 3.06,                # Taylor factor
 

@@ -251,7 +251,7 @@ def population_rates(rho_sgl, chi, grid_data, gamma_dot, gen_rate, v_c, p):
 
 def g_modulus(T, p):
     """H.J. Frost, M.F. Ashby, Deformation-Mechanism Maps, Pergamon  Press, Oxford, 1982"""
-    return p["G_300"] * (1.0 - 0.5 * (T - 300.0) / p["T_m"])
+    return p["G_300"] * (1.0 - p["G_T_coeff"] * (T - 300.0) / p["T_m"])
 
 
 def dipole_capture_height(tau, G, p, character):
