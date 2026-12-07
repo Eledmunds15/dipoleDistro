@@ -1,9 +1,40 @@
+from pathlib import Path
+
 import numpy as np
+import yaml
 from scipy.integrate import solve_ivp
 from scipy.optimize import root
 
 K_B = 1.380649e-23  # Boltzmann constant [J/K]
 EV = 1.602176634e-19  # 1 eV [J]
+
+
+# ==============================================================================
+# Parameter Loading (YAML)
+# ==============================================================================
+
+
+def load_params(path=Path(__file__).parent / "params.yaml"):
+    """Read a parameter file and add the derived values the model needs.
+
+    path : YAML file, by default params.yaml next to this module
+    """
+    with open(path) as file:
+        p = yaml.safe_load(file)
+
+    # PyYAML reads numbers like 1e-4 (no decimal point) as text, so convert them
+    p = {k: float(v) if isinstance(v, str) else v for k, v in p.items()}
+
+    # BCC geometry from the lattice parameter, if one is given
+    if "a_lattice" in p:
+        a = p.pop("a_lattice")
+        p["b"] = float(np.sqrt(3.0) * a / 2.0)  # Burgers vector [m]
+        p["Omega"] = a**3 / 2.0                 # atomic volume [m^3]
+
+    # Obstacle energy [eV]: peak force times width b
+    p["dG0_obstacle_eV"] = p.pop("F_obstacle") * p["b"] / EV
+
+    return p
 
 
 # ==============================================================================

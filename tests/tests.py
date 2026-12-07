@@ -1,12 +1,14 @@
 """Run with:  .venv/bin/python -m unittest tests.tests -v"""
 
 import unittest
+from pathlib import Path
 
 import numpy as np
 
 import funcs as f
-from params_bcc import PARAMS_BCC
-from tests.params_test import PARAMS_TEST
+
+PARAMS_BCC = f.load_params()  # material file: params.yaml
+PARAMS_TEST = f.load_params(Path(__file__).parent / "params.yaml")  # frozen test set
 
 # Regression values: (T, sigma/G): (eps_dot, rho_sgl, rho_dip)
 # These record what the code currently produces, not experimental truth.
