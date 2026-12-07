@@ -1,10 +1,9 @@
 """Parameter set used by the regression tests -- NOT a material model.
 
 Mostly pure Al (from scripts/Al_reference.py), with placeholder edge drag and
-the BCC placeholder screw mobility, so that both populations can run.
+screw mobility, so that both populations can run. The values are fixed here so
+that changes to the material sets do not move the regression results.
 """
-
-from params_bcc import PARAMS_BCC
 
 PARAMS_TEST = {
     # Geometry and elasticity
@@ -36,8 +35,16 @@ PARAMS_TEST = {
     # Edge drag (PLACEHOLDERS, not sourced values for Al)
     "B0e": 0.0,
     "B1e": 6e-8,
-}
 
-# Screw mobility (PLACEHOLDERS shared with the BCC set, not values for Al)
-for _key in ("B0s", "B1s", "Bk", "H0", "T0", "tau_P", "p_kink", "q_kink", "a0", "a1"):
-    PARAMS_TEST[_key] = PARAMS_BCC[_key]
+    # Screw mobility (PLACEHOLDERS, not values for Al)
+    "B0s": 1e-4,
+    "B1s": 1e-7,
+    "Bk": 8e-5,
+    "H0": 0.8,
+    "T0": 700.0,
+    "tau_P": 1e9,
+    "p_kink": 0.5,
+    "q_kink": 1.5,
+    "a0": 1.0,
+    "a1": 0.0,
+}

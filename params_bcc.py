@@ -33,15 +33,23 @@ PARAMS_BCC = {
     "B0e": 0.0,                    # [Pa s]
     "B1e": 6.7e-7,                 # [Pa s/K]
 
-    # Screw mobility (Po et al.)
+    # Screw mobility (Po et al. law)
+    # Kink-pair enthalpy from A. Allera, PhD thesis, Universite de Lyon (2021),
+    # HAL tel-03728547: {110} screws in Fe, Proville et al. (2012) potential.
+    # Page numbers are the thesis's. Use these four together.
+    # The thesis notes that this potential underestimates H0 (DFT-based
+    # estimates 0.73-0.91 eV, p.48) and that tau_P is well above the value
+    # extrapolated from experiment (about 0.4 GPa, p.71).
+    "H0": 0.6,                     # kink-pair enthalpy [eV], p.48
+    "tau_P": 1e9,                  # Peierls stress [Pa], Figs 3.3 and 4.10f
+    "p_kink": 0.6,                 # kink-pair energy profile exponent, p.92
+    "q_kink": 1.1,                 # kink-pair energy profile exponent, p.92
+    # Not yet sourced (PLACEHOLDERS)
     "B0s": 1e-4,                   # [Pa s]
     "B1s": 1e-7,                   # [Pa s/K]
     "Bk": 8e-5,                    # kink drag [Pa s]
-    "H0": 0.8,                     # kink-pair enthalpy [eV]
     "T0": 700.0,                   # [K]
-    "tau_P": 1e9,                  # Peierls stress [Pa]
-    "p_kink": 0.5,                 # kink-pair energy profile exponent
-    "q_kink": 1.5,                 # kink-pair energy profile exponent
+    # No non-Schmid effects
     "a0": 1.0,                     # yield criterion coefficient
     "a1": 0.0,                     # non-Schmid coefficient
 
