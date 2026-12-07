@@ -6,41 +6,7 @@ import numpy as np
 
 import funcs as f
 from params_bcc import PARAMS_BCC
-
-# Pure Al, copied from scripts/Al_reference.py
-PARAMS_AL = {
-    "b": 0.286e-9,
-    "Omega": 1.66e-29,
-    "G_300": 25.4e9,
-    "T_m": 933.0,
-    "nu": 0.34,
-    "nu_g": 1e11,
-    "D0": 1.7e-4,
-    "Q_SD": 1.47 * 1.602176634e-19,
-    "gamma_SF": 0.166,
-    "k_B": 1.380649e-23,
-    "M": 3.06,
-    "F_hat_box": 0.8e-9,
-    "N_g": 3,
-    "N_dip": 32,
-    "h_spon_factor_e": 6.0,
-    "h_spon_factor_s": 6.0,  # PLACEHOLDER
-    "k_Lambda": 30.0,
-    "f_mob": 1e-4,
-    "alpha": 0.19,
-    "A_prime": 1e3,
-    
-    # Edge drag: PLACEHOLDERS, not sourced values for Al
-    "B0e": 0.0,
-    "B1e": 6e-8,
-
-    # Damping Factor
-    "damp_fac": 0.9,
-}
-
-# Screw mobility: PLACEHOLDERS shared with the BCC set, not values for Al
-for _key in ("B0s", "B1s", "Bk", "H0", "T0", "tau_P", "p_kink", "q_kink", "a0", "a1"):
-    PARAMS_AL[_key] = PARAMS_BCC[_key]
+from params_test import PARAMS_TEST
 
 # Regression values: (T, sigma/G): (eps_dot, rho_sgl, rho_dip)
 # These record what the code currently produces, not experimental truth.
@@ -59,12 +25,12 @@ BASELINE = {
 
 
 class TestBaseline(unittest.TestCase):
-    """Steady states of the full model (Al)."""
+    """Steady states of the full model (test parameter set)."""
 
     def test_steady_states(self):
         for (T, s), expected in BASELINE.items():
             with self.subTest(T=T, sig_over_G=s):
-                r = f.find_steady_state(T, s, PARAMS_AL)
+                r = f.find_steady_state(T, s, PARAMS_TEST)
                 self.assertIsNotNone(r)
                 got = (r["eps_dot"], r["rho_sgl"], r["rho_dip"])
                 np.testing.assert_allclose(got, expected, rtol=1e-4)
@@ -74,7 +40,7 @@ class TestGeometry(unittest.TestCase):
     p = PARAMS_BCC
 
     def test_grid_spans_stability_range(self):
-        grid = f.init_grid(600, 6e-4, PARAMS_AL)
+        grid = f.init_grid(600, 6e-4, PARAMS_TEST)
         _, _, h_spon, h_hat, _, h_l, h_u, dh, _ = grid
         np.testing.assert_allclose([h_l[0], h_u[-1]], [h_spon, h_hat])
         np.testing.assert_allclose(h_l[1:], h_u[:-1])
@@ -90,10 +56,10 @@ class TestGeometry(unittest.TestCase):
         self.assertAlmostEqual(ratio, 2.0)
 
     def test_screw_grid(self):
-        edge = f.init_grid(600, 6e-4, PARAMS_AL, "edge")
-        screw = f.init_grid(600, 6e-4, PARAMS_AL, "screw")
+        edge = f.init_grid(600, 6e-4, PARAMS_TEST, "edge")
+        screw = f.init_grid(600, 6e-4, PARAMS_TEST, "screw")
         h_hat_e, h_hat_s = edge[3], screw[3]
-        np.testing.assert_allclose(h_hat_s / h_hat_e, 1.0 - PARAMS_AL["nu"])
+        np.testing.assert_allclose(h_hat_s / h_hat_e, 1.0 - PARAMS_TEST["nu"])
 
 
 class TestGlide(unittest.TestCase):
@@ -123,8 +89,8 @@ class TestClimb(unittest.TestCase):
 
     def test_matches_roters_for_narrow_bin(self):
         p, T, G, h = self.p, 800.0, 70e9, 5e-9
-        D = p["D0"] * np.exp(-p["Q_SD"] / (p["k_B"] * T))
-        roters = (D * p["Omega"] / (p["b"] * p["k_B"] * T)) * (
+        D = p["D0"] * np.exp(-p["Q_SD_eV"] * f.EV / (f.K_B * T))
+        roters = (D * p["Omega"] / (p["b"] * f.K_B * T)) * (
             G * p["b"] / (2 * np.pi * (1 - p["nu"]) * h)
         )
         got = f.avg_climb_velocity(0.999 * h, 1.001 * h, T, G, p)

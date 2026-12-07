@@ -2,6 +2,9 @@ import numpy as np
 from scipy.integrate import solve_ivp
 from scipy.optimize import root
 
+K_B = 1.380649e-23  # Boltzmann constant [J/K]
+EV = 1.602176634e-19  # 1 eV [J]
+
 
 # ==============================================================================
 # Solver
@@ -124,7 +127,7 @@ def init_grid(T, sigma_over_G, p, character="edge"):
     tau = sigma / p["M"]
 
     h_hat = dipole_capture_height(tau, G, p, character)  # also rejects a bad character
-    h_spon = p["h_spon_factor_e" if character == "edge" else "h_spon_factor_s"] * b
+    h_spon = p["d_min_factor_e" if character == "edge" else "d_min_factor_s"] * b
 
     if h_hat <= h_spon:
         raise ValueError(f"Applied stress {sigma}Pa exceeds dipole stability")
@@ -206,7 +209,7 @@ def compute_dydt(rho_e, chi_e, rho_s, chi_s, T, grid_e, grid_s, p):
 def population_rates(rho_sgl, chi, grid_data, gamma_dot, gen_rate, v_c, p):
     G, tau, h_spon, h_hat, delta, h_l, h_u, dh, sigma = grid_data
 
-    a = p["damp_fac"]  # damping factor (footnote 2)
+    damp_fac = p["damp_fac"]  # damping factor (footnote 2)
 
     pref = 2.0 * gamma_dot / (p["b"] * p["N_g"])
 
@@ -214,7 +217,7 @@ def population_rates(rho_sgl, chi, grid_data, gamma_dot, gen_rate, v_c, p):
     r_u = h_u / h_hat
     r_l = h_l / h_hat
     dr = r_u - r_l
-    dln = np.log((1.0 - a * r_u) / (1.0 - a * r_l))  # Δ ln(1 - a r) across each bin
+    dln = np.log((1.0 - damp_fac * r_u) / (1.0 - damp_fac * r_l))  # Δ ln(1 - a r) across each bin
 
     # ---------- chi_i : glide-induced reactions (Eq. 6 bracket, bin-averaged) ----------
     bin_rho = chi * dh  # dipole density in each bin
@@ -222,7 +225,7 @@ def population_rates(rho_sgl, chi, grid_data, gamma_dot, gen_rate, v_c, p):
     exchange_gain = wider + 0.5 * bin_rho  # <∫_h^ĥ chi dh'> over bin i
 
     # <h / (1 - a h/ĥ)> over bin i  = exchange loss + decomposition loss
-    h_eff = h_hat * (-1.0 / a - dln / (a**2 * dr))
+    h_eff = h_hat * (-1.0 / damp_fac - dln / (damp_fac**2 * dr))
 
     dchi_glide = pref * (rho_sgl + exchange_gain - chi * h_eff)
 
@@ -234,7 +237,7 @@ def population_rates(rho_sgl, chi, grid_data, gamma_dot, gen_rate, v_c, p):
         dchi_climb = 2.0 * (flux_in - flux) / dh
 
     form = -h_hat * rho_sgl  # dipole formation
-    w = -(dr / a + dln / a**2 + 0.5 * (r_u**2 - r_l**2))
+    w = -(dr / damp_fac + dln / damp_fac**2 + 0.5 * (r_u**2 - r_l**2))
     decomp = h_hat**2 * np.sum(chi * w)  # decomposition -> singles
 
     drho_sgl_dt = gen_rate + pref * (form + decomp)
@@ -333,7 +336,7 @@ def screw_mobility(tau_eff, T, L, p):
     theta = min(theta, 1.0)
 
     # Kink-pair free energy [J], Eq. 25
-    H0 = p["H0"] * 1.602176634e-19  # eV -> J
+    H0 = p["H0"] * EV  # eV -> J
     dG = H0 * ((1.0 - theta ** p["p_kink"]) ** p["q_kink"] - T / p["T0"])
 
     # Phonon drag regime
@@ -343,7 +346,7 @@ def screw_mobility(tau_eff, T, L, p):
     # Kink-pair regime
     a_lat = 2.0 * p["b"] / np.sqrt(3.0)  # lattice constant
     h = a_lat * np.sqrt(2.0 / 3.0)       # kink height
-    y = np.exp(-dG / (2.0 * p["k_B"] * T))
+    y = np.exp(-dG / (2.0 * K_B * T))
 
     # Eq. 36, rearranged so that exp(+dG/2kT) cannot overflow
     inv_B = (2.0 * h * L * y) / (a_lat * p["Bk"] * (2.0 * a_lat + L * y))
@@ -375,19 +378,19 @@ def avg_glide_velocity(tau_eff, T, rho_sgl, rho_dip, G, p, character):
     if tau_eff <= 0.0:
         return 0.0
 
-    b, k_B = p["b"], p["k_B"]
+    b = p["b"]
 
     ell0 = calc_ell0(rho_sgl, rho_dip, p["N_g"])  # Eq. 2.63
     ell = calc_ell(ell0, G, b, tau_eff)           # Eq. 2.64
     d_adv = ell0**2 / ell                         # advance per release, Eq. 2.65
 
     delta_x = b                                   # box obstacle width
-    dG = p["F_hat_box"] * delta_x - tau_eff * b * ell * delta_x  # Eqs. 2.57, 2.59
+    dG = p["dG0_obstacle_eV"] * EV - tau_eff * b * ell * delta_x  # Eqs. 2.57, 2.59
     dG = max(dG, 0.0)  # barrier cannot be negative (guard, not in Eisenlohr)
 
     # Net release rate (forward minus backward jumps), Eq. 2.58
-    nu_surmount = p["nu_g"] * np.exp(-dG / (k_B * T)) * -np.expm1(
-        -tau_eff * b * ell0**2 / (k_B * T)
+    nu_surmount = p["attack_freq"] * np.exp(-dG / (K_B * T)) * -np.expm1(
+        -tau_eff * b * ell0**2 / (K_B * T)
     )
 
     if character == "edge":
@@ -415,12 +418,12 @@ def avg_climb_velocity(h_l, h_u, T, G, p):
     T        : temperature [K]
     G        : shear modulus [Pa]
     """
-    D_SD = p["D0"] * np.exp(-p["Q_SD"] / (p["k_B"] * T))
+    D_SD = p["D0"] * np.exp(-p["Q_SD_eV"] * EV / (K_B * T))
 
     inv_h = np.log(h_u / h_l) / (h_u - h_l)  # bin average of 1/h
 
     return (D_SD * p["Omega"] * G * inv_h) / (
-        2.0 * np.pi * (1.0 - p["nu"]) * p["k_B"] * T
+        2.0 * np.pi * (1.0 - p["nu"]) * K_B * T
     )
 
 

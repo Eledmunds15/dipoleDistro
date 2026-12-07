@@ -16,17 +16,20 @@ PARAMS_BCC = {
     "G_300": 80e9,                 # shear modulus at 300 K [Pa]
     "T_m": 1800.0,                 # melting temperature [K]
     "nu": 0.29,                    # Poisson's ratio
-    "k_B": 1.380649e-23,           # Boltzmann constant [J/K] (exact)
+    "M": 3.06,                     # Taylor factor
 
     # Self-diffusion
     "D0": 2e-4,                    # pre-exponential [m^2/s]
-    "Q_SD": 2.7 * 1.602176634e-19, # activation energy [J]
+    "Q_SD_eV": 2.7,                # activation energy [eV]
 
     # Obstacles and structure
-    "nu_g": 1e11,                  # attempt frequency [s^-1]
-    "F_hat_box": 1e-9,             # peak obstacle force [N]
+    "attack_freq": 1e11,                 # attempt frequency [s^-1]
+    "dG0_obstacle_eV": 1e-9 * (np.sqrt(3.0) * _a / 2.0) / 1.602176634e-19,      # obstacle energy [eV]
     "N_g": 3,
     "k_Lambda": 30.0,
+    "N_dip": 32,                   # number of dipole height bins
+    "f_mob": 1e-4,                 # mobile fraction of single dislocations
+    "alpha": 0.19,                 # dislocation interaction coefficient
 
     # Edge mobility (Po et al.)
     "B0e": 1e-4,                   # [Pa s]
@@ -45,8 +48,8 @@ PARAMS_BCC = {
     "a1": 0.0,
 
     # Spontaneous annihilation distances, in units of b (PLACEHOLDERS)
-    "h_spon_factor_e": 6.0,
-    "h_spon_factor_s": 6.0,
+    "d_min_factor_e": 6.0,
+    "d_min_factor_s": 6.0,
 
     # Damping Factor
     "damp_fac": 0.9,
