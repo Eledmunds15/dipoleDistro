@@ -5,11 +5,19 @@ Run from the project folder with:
     .venv/bin/python scripts/Fe_workflow.py 1      # mobility laws only
     .venv/bin/python scripts/Fe_workflow.py 2      # dipole distribution only
     .venv/bin/python scripts/Fe_workflow.py 3      # velocity comparison only
+    .venv/bin/python scripts/Fe_workflow.py 4      # creep rate (slow)
 """
 
 import argparse
+import os
 import sys
+from concurrent.futures import ProcessPoolExecutor
+from itertools import repeat
 from pathlib import Path
+
+# One maths thread per process, so parallel solves don't compete (set before numpy loads)
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -137,14 +145,50 @@ def plot_3(p):
     fig.savefig(OUTPUT_PATH / "velocities.png", dpi=200)
 
 
+def strain_rate(T, sig_over_G, p):
+    """Steady-state strain rate, or NaN if no steady state is found."""
+    result = funcs.find_steady_state(T, sig_over_G, p)
+    return np.nan if result is None else result["eps_dot"]
+
+
+def plot_4(p):
+    """Normalised steady-state strain rate against stress."""
+    temperatures = [600, 700, 800, 900, 1000]                   # [K]
+    sig_over_G = np.logspace(-4, np.log10(5e-3), 15)
+
+    # Every (T, stress) point is independent, so solve them all in parallel
+    job_T, job_s = zip(*[(T, x) for T in temperatures for x in sig_over_G])
+    print(f"Solving {len(job_T)} points, this takes a while...", flush=True)
+    with ProcessPoolExecutor() as pool:
+        rates = list(pool.map(strain_rate, job_T, job_s, repeat(p)))
+    rates = np.reshape(rates, (len(temperatures), len(sig_over_G)))
+
+    def normalise(T, eps_dot):
+        """eps_dot kB T / (D_SD G b)"""
+        D_SD = p["D0"] * np.exp(-p["Q_SD_eV"] * funcs.EV / (funcs.K_B * T))
+        return eps_dot * funcs.K_B * T / (D_SD * funcs.g_modulus(T, p) * p["b"])
+
+    fig, ax = plt.subplots(figsize=(7, 6.5))
+
+    for i, T in enumerate(temperatures):
+        print(f"T = {T} K: solved {np.isfinite(rates[i]).sum()} of {len(sig_over_G)}")
+        ax.loglog(sig_over_G, normalise(T, rates[i]), "-", color=f"C{i}", label=f"{T} K")
+
+    ax.set_xlabel(r"$\sigma / G$")
+    ax.set_ylabel(r"$\dot{\varepsilon}_s k_B T / (D_{SD} G b)$")
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(OUTPUT_PATH / "creep_rate.png", dpi=200)
+
+
 # Add new plot functions here to make them available on the command line
-PLOTS = {"1": plot_1, "2": plot_2, "3": plot_3}
+PLOTS = {"1": plot_1, "2": plot_2, "3": plot_3, "4": plot_4}
 
 
 def main():
     parser = argparse.ArgumentParser(description="Plots for the alpha-Fe model.")
     parser.add_argument("plot", nargs="?", default="all", choices=["all", *PLOTS],
-                        help="1: mobility laws, 2: dipole distribution, 3: velocities (default: all)")
+                        help="1: mobility laws, 2: dipole distribution, 3: velocities, 4: creep rate (default: all)")
     args = parser.parse_args()
 
     p = funcs.load_params()
