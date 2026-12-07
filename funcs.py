@@ -233,3 +233,35 @@ def edge_mobility(tau_eff, T, p):
     B = p['B0e'] + p['B1e']*T
 
     return tau_eff * p['b'] / B # Eq 5. Po et al
+
+def screw_mobility(tau_eff, T, L, p):
+    """Screw dislocation velocity [m/s], Po et al. (2016), Eqs. 25, 35, 36.
+
+    tau_eff : resolved shear stress on the {110} glide plane [Pa]
+    T       : temperature [K]
+    L       : screw segment length [m]
+    """
+    if tau_eff <= 0.0:
+        return 0.0
+
+    # Stress ratio for pure glide-plane shear (no non-glide stresses), Eq. 39
+    theta = tau_eff * (1.0 + 0.5 * p["a1"]) / (p["a0"] * p["tau_P"])
+    theta = min(theta, 1.0)
+
+    # Kink-pair free energy [J], Eq. 25
+    H0 = p["H0"] * 1.602176634e-19  # eV -> J
+    dG = H0 * ((1.0 - theta ** p["p_kink"]) ** p["q_kink"] - T / p["T0"])
+
+    # Phonon drag regime
+    if dG <= 0.0:
+        return tau_eff * p["b"] / (p["B0s"] + p["B1s"] * T)
+
+    # Kink-pair regime
+    a_lat = 2.0 * p["b"] / np.sqrt(3.0)  # lattice constant
+    h = a_lat * np.sqrt(2.0 / 3.0)       # kink height
+    y = np.exp(-dG / (2.0 * p["k_B"] * T))
+
+    # Eq. 36, rearranged so that exp(+dG/2kT) cannot overflow
+    inv_B = (2.0 * h * L * y) / (a_lat * p["Bk"] * (2.0 * a_lat + L * y))
+
+    return tau_eff * p["b"] * inv_B * y  # Eq. 35
