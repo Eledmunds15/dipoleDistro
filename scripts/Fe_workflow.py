@@ -20,7 +20,7 @@ OUTPUT_PATH = Path(__file__).resolve().parent.parent / "output" / "output_Fe"
 def plot_1(p):
     """Mobility laws: free glide, obstacle bypass and the two in series."""
     temperatures = [300, 600, 900]      # [K]
-    tau_eff = np.logspace(6, 9, 300)    # effective resolved shear stress [Pa]
+    tau_eff = np.logspace(5, 8, 300)    # effective resolved shear stress [Pa]
 
     # Fixed dislocation structure [1/m^2], about the 800 K, 30 MPa steady state
     rho_sgl = 7e12
