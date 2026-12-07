@@ -76,4 +76,4 @@ damp_fac: 0.9             # dipole decomposition damping
 # ==============================================================================
 # Numerical choice
 # ==============================================================================
-N_dip: 16                 # number of dipole height bins
+N_dip: 32                 # number of dipole height bins
