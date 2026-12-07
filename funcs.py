@@ -292,3 +292,50 @@ def calc_ell(ell0, G, b, tau_eff):
     """
 
     return ell0 * ((G * b) / (tau_eff * ell0)) ** (1/3)
+
+def avg_glide_velocity(tau_eff, T, rho_sgl, rho_dip, G, p, character):
+    """Average glide velocity [m/s] with obstacle waiting and free glide in series.
+
+    Waiting follows Eisenlohr 2004, Eqs. 2.57-2.59 and 2.63-2.65. Free glide
+    between obstacles follows edge_mobility() or screw_mobility() (Po et al.).
+
+    tau_eff : effective (thermal) resolved shear stress [Pa]
+    T       : temperature [K]
+    rho_sgl : single dislocation density [m^-2]
+    rho_dip : dipole dislocation density [m^-2]
+    G       : shear modulus [Pa]
+    character : "edge" or "screw"
+    """
+    if character not in ("edge", "screw"):
+        raise ValueError(f"character must be 'edge' or 'screw', got {character!r}")
+
+    if tau_eff <= 0.0:
+        return 0.0
+
+    b, k_B = p["b"], p["k_B"]
+
+    ell0 = calc_ell0(rho_sgl, rho_dip, p["N_g"])  # Eq. 2.63
+    ell = calc_ell(ell0, G, b, tau_eff)           # Eq. 2.64
+    d_adv = ell0**2 / ell                         # advance per release, Eq. 2.65
+
+    delta_x = b                                   # box obstacle width
+    dG = p["F_hat_box"] * delta_x - tau_eff * b * ell * delta_x  # Eqs. 2.57, 2.59
+
+    # Net release rate (forward minus backward jumps), Eq. 2.58
+    nu_surmount = p["nu_g"] * np.exp(-dG / (k_B * T)) * -np.expm1(
+        -tau_eff * b * ell0**2 / (k_B * T)
+    )
+
+    if character == "edge":
+        v_free = edge_mobility(tau_eff, T, p)
+    else:
+        v_free = screw_mobility(tau_eff, T, ell, p)
+
+    if nu_surmount <= 0.0 or v_free <= 0.0:
+        return 0.0
+
+    # Series: the times add
+    t_wait = 1.0 / nu_surmount
+    t_glide = d_adv / v_free
+
+    return d_adv / (t_wait + t_glide)
