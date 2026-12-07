@@ -339,3 +339,21 @@ def avg_glide_velocity(tau_eff, T, rho_sgl, rho_dip, G, p, character):
     t_glide = d_adv / v_free
 
     return d_adv / (t_wait + t_glide)
+
+def avg_climb_velocity(h_l, h_u, T, G, p):
+    """Average climb velocity [m/s] of edge dipole constituents in each height bin.
+
+    Roters (2011), Eq. 4.43 / 7.56, with the average of 1/h taken over each bin
+    as in Eisenlohr 2004, Eq. 2.71. Linearised, for undissociated dislocations.
+
+    h_l, h_u : lower and upper bin heights [m] (scalars or arrays)
+    T        : temperature [K]
+    G        : shear modulus [Pa]
+    """
+    D_SD = p["D0"] * np.exp(-p["Q_SD"] / (p["k_B"] * T))
+
+    inv_h = np.log(h_u / h_l) / (h_u - h_l)  # bin average of 1/h
+
+    return (D_SD * p["Omega"] * G * inv_h) / (
+        2.0 * np.pi * (1.0 - p["nu"]) * p["k_B"] * T
+    )
