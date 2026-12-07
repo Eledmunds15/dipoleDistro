@@ -286,4 +286,9 @@ def calc_ell0(rho_sgl, rho_dip, N_g):
 
     return ( 1.0 / ((rho_sgl + 0.5 * rho_dip) * (N_g - 1) / N_g) ) ** 0.5
 
+def calc_ell(ell0, G, b, tau_eff):
+    """Calculate the average mean spacing along a dislocation line, as per Eisenlohr 2004 and Freidel 1964.
+    
+    """
 
+    return ell0 * ((G * b) / (tau_eff * ell0)) ** (1/3)
