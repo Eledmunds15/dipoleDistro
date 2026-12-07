@@ -322,7 +322,11 @@ def edge_mobility(tau_eff, T, p):
 
 
 def screw_mobility(tau_eff, T, L, p):
-    """Screw dislocation velocity [m/s], Po et al. (2016), Eqs. 25, 35, 36.
+    """Screw dislocation velocity [m/s], kink pair and phonon drag in series.
+
+    Kink-pair terms follow Po et al. (2016), Eqs. 25, 35, 36. Combining the two
+    mobilities in series replaces their regime blending (a modification), so the
+    velocity is continuous and never exceeds the drag-limited value.
 
     tau_eff : resolved shear stress on the {110} glide plane [Pa]
     T       : temperature [K]
@@ -335,23 +339,21 @@ def screw_mobility(tau_eff, T, L, p):
     theta = tau_eff * (1.0 + 0.5 * p["a1"]) / (p["a0"] * p["tau_P"])
     theta = min(theta, 1.0)
 
-    # Kink-pair free energy [J], Eq. 25
+    # Kink-pair free energy [J], Eq. 25, with no barrier left once it reaches zero
     H0 = p["H0"] * EV  # eV -> J
     dG = H0 * ((1.0 - theta ** p["p_kink"]) ** p["q_kink"] - T / p["T0"])
+    dG = max(dG, 0.0)
 
-    # Phonon drag regime
-    if dG <= 0.0:
-        return tau_eff * p["b"] / (p["B0s"] + p["B1s"] * T)
-
-    # Kink-pair regime
     a_lat = 2.0 * p["b"] / np.sqrt(3.0)  # lattice constant
     h = a_lat * np.sqrt(2.0 / 3.0)       # kink height
     y = np.exp(-dG / (2.0 * K_B * T))
 
-    # Eq. 36, rearranged so that exp(+dG/2kT) cannot overflow
-    inv_B = (2.0 * h * L * y) / (a_lat * p["Bk"] * (2.0 * a_lat + L * y))
+    # Mobilities [1/(Pa s)]. Eq. 36 is rearranged so exp(+dG/2kT) cannot overflow
+    M_kink = (2.0 * h * L * y**2) / (a_lat * p["Bk"] * (2.0 * a_lat + L * y))
+    M_drag = 1.0 / (p["B0s"] + p["B1s"] * T)
+    M = M_kink * M_drag / (M_kink + M_drag)
 
-    return tau_eff * p["b"] * inv_B * y  # Eq. 35
+    return tau_eff * p["b"] * M  # Eq. 35
 
 
 # ==============================================================================
