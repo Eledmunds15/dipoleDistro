@@ -36,7 +36,7 @@ def init_grid(T, sigma_over_G, p, character="edge"):
 def compute_kinetics(rho_e, chi_e, rho_s, chi_s, T, grid_e, grid_s, p):
     """Shared structure quantities and per-character velocities and shear rates."""
     G, tau, _, _, _, h_l_e, h_u_e, dh_e, _ = grid_e
-    dh_s = grid_s[7]  # screw bins have their own widths
+    h_l_s, h_u_s, dh_s = grid_s[5], grid_s[6], grid_s[7]  # screw bins
 
     b = p["b"]
 
@@ -62,10 +62,15 @@ def compute_kinetics(rho_e, chi_e, rho_s, chi_s, T, grid_e, grid_s, p):
     # Climb: edge only
     v_c = avg_climb_velocity(h_l_e, h_u_e, T, G, p)
 
+    # Screw partners approach by cross-slip
+    h_s = (h_u_s - h_l_s) / np.log(h_u_s / h_l_s)  # same bin average of 1/h as climb
+    L = calc_ell0(rho_sgl, rho_dip, p["N_g"])  # assumed kink-pair segment length
+    v_cs = avg_crossslip_velocity(h_s, T, G, L, p)
+
     return dict(
         rho_dip_e=rho_dip_e, rho_dip_s=rho_dip_s, rho_tot=rho_tot,
         Lambda=Lambda, tau_eff=tau_eff, v_e=v_e, v_s=v_s,
-        gamma_dot_e=gamma_dot_e, gamma_dot_s=gamma_dot_s, v_c=v_c,
+        gamma_dot_e=gamma_dot_e, gamma_dot_s=gamma_dot_s, v_c=v_c, v_cs=v_cs,
     )
 
 
@@ -81,7 +86,7 @@ def compute_dydt(rho_e, chi_e, rho_s, chi_s, T, grid_e, grid_s, p):
         rho_e, chi_e, grid_e, k["gamma_dot_e"], gen_e, k["v_c"], p
     )
     drho_s, dchi_s = population_rates(
-        rho_s, chi_s, grid_s, k["gamma_dot_s"], gen_s, None, p
+        rho_s, chi_s, grid_s, k["gamma_dot_s"], gen_s, k["v_cs"], p
     )
 
     return drho_e, dchi_e, drho_s, dchi_s
@@ -102,6 +107,7 @@ def find_steady_state(T, sig_over_G, p, u_guess=None, t_end=1e7, verbose=False):
     grid_s = init_grid(T, sig_over_G, p, "screw")
     G, tau, sigma = grid_e[0], grid_e[1], grid_e[8]
     h_hat_e, dh_e = grid_e[3], grid_e[7]
+    dh_s = grid_s[7]
     N = p["N_dip"]
 
     def unpack(u):
@@ -120,6 +126,7 @@ def find_steady_state(T, sig_over_G, p, u_guess=None, t_end=1e7, verbose=False):
         scale = max(
             2.0 * gdot / (p["b"] * p["N_g"]) * h_hat_e,
             np.max(2.0 * k["v_c"] / dh_e),
+            np.max(2.0 * k["v_cs"] / dh_s),
             1e-30,
         )
         return dudt(u) / scale
@@ -210,7 +217,7 @@ def population_rates(rho_sgl, chi, grid_data, gamma_dot, gen_rate, v_c, p):
 
     dchi_glide = pref * (rho_sgl + exchange_gain - chi * h_eff)
 
-    if v_c is None:                     # screw: no climb
+    if v_c is None:                     # no out-of-plane motion
         dchi_climb = 0.0
     else:
         flux = chi * v_c
@@ -387,8 +394,22 @@ def avg_climb_velocity(h_l, h_u, T, G, p):
         2.0 * np.pi * (1.0 - p["nu"]) * p["k_B"] * T
     )
 
-def avg_crossslip_velocity(h_l, h_i, T, G, p):
+def avg_crossslip_velocity(h, T, G, L, p):
+    """Velocity [m/s] of screw dipole partners towards each other.
 
+    Alternating kink pairs on the two {110} planes at +/-30 deg to {112}
+    (mechanism of Gilbert et al. 2011, mobility of Po et al. 2016).
 
+    h : dipole height per bin [m] (array)
+    T : temperature [K]
+    G : shear modulus [Pa]
+    L : kink-pair segment length [m]
+    """
+    tau = G * p["b"] / (2.0 * np.pi * h)  # attraction from the partner
 
-    return None
+    v_kink = np.array(
+        [np.sqrt(3.0) * screw_mobility(np.sqrt(3.0) / 2.0 * t, T, L, p) for t in tau]
+    )
+    v_drag = tau * p["b"] / (p["B0s"] + p["B1s"] * T)
+
+    return np.minimum(v_kink, v_drag)  # never faster than free drag
