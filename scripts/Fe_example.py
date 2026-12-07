@@ -1,6 +1,6 @@
 """Example: one steady-state run for BCC alpha-Fe.
 
-Run from the project folder with:  .venv/bin/python scripts/Fe_main.py
+Run from the project folder with:  .venv/bin/python scripts/Fe_example.py
 """
 
 import sys
