@@ -270,3 +270,20 @@ def screw_mobility(tau_eff, T, L, p):
     inv_B = (2.0 * h * L * y) / (a_lat * p["Bk"] * (2.0 * a_lat + L * y))
 
     return tau_eff * p["b"] * inv_B * y  # Eq. 35
+
+def calc_ell0(rho_sgl, rho_dip, N_g):
+    """Calculate the average are per themal obstacles as per Eisenlohr 2004, Eq. 2.63.
+
+    tau_eff : resolved shear stress on the {110} glide plane [Pa]
+    T       : temperature [K]
+    L       : screw segment length [m]
+
+    rho_sgl : single dislocation density [m^-2]
+    rho_dip : dipole dislocation density [m^-2]
+    N_g     : 
+    
+    """
+
+    return ( 1.0 / ((rho_sgl + 0.5 * rho_dip) * (N_g - 1) / N_g) ) ** 0.5
+
+
