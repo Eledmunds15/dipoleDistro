@@ -24,7 +24,7 @@ PARAMS_AL = {
     "N_g": 3,
     "N_dip": 32,
     "h_spon_factor_e": 6.0,
-    "h_spon_factor_s": 6.0,  # PLACEHOLDER
+    "h_spon_factor_s": 100.0,  # PLACEHOLDER (flow locks if too small)
     "k_Lambda": 30.0,
     "f_mob": 1e-4,
     "alpha": 0.19,
@@ -38,19 +38,23 @@ PARAMS_AL = {
     "damp_fac": 0.9,
 }
 
+# Screw mobility: PLACEHOLDERS shared with the BCC set, not values for Al
+for _key in ("B0s", "B1s", "Bk", "H0", "T0", "tau_P", "p_kink", "q_kink", "a0", "a1"):
+    PARAMS_AL[_key] = PARAMS_BCC[_key]
+
 # Regression values: (T, sigma/G): (eps_dot, rho_sgl, rho_dip)
 # These record what the code currently produces, not experimental truth.
 # Update them only after a change that is MEANT to alter the results.
 BASELINE = {
-    (500, 0.0003): (3.286658e-05, 5.998399e+11, 1.132832e+12),
-    (500, 0.0006): (2.443647e-04, 2.306655e+12, 4.200850e+12),
-    (500, 0.001): (1.089676e-03, 6.227224e+12, 1.100620e+13),
-    (600, 0.0003): (5.413324e-03, 5.256968e+11, 8.700408e+11),
-    (600, 0.0006): (3.913169e-02, 2.000174e+12, 3.158776e+12),
-    (600, 0.001): (1.701584e-01, 5.355963e+12, 8.145442e+12),
-    (800, 0.0003): (5.162979e-03, 5.889101e+10, 1.662653e+09),
-    (800, 0.0006): (4.116128e-02, 2.346836e+11, 6.500200e+09),
-    (800, 0.001): (1.900582e-01, 6.500891e+11, 1.772537e+10),
+    (500, 0.0003): (3.964288e-07, 1.256713e+12, 8.390314e+11),
+    (500, 0.0006): (4.516792e-05, 4.689806e+12, 2.124627e+12),
+    (500, 0.001): (5.515564e-04, 1.125214e+13, 5.913065e+12),
+    (600, 0.0003): (3.333760e-05, 1.157146e+12, 7.443166e+11),
+    (600, 0.0006): (5.523537e-03, 4.112953e+12, 1.521191e+12),
+    (600, 0.001): (7.072499e-02, 9.752064e+12, 3.917863e+12),
+    (800, 0.0003): (9.937503e-04, 1.109448e+12, 7.122977e+11),
+    (800, 0.0006): (1.073080e-01, 3.297069e+12, 7.182501e+11),
+    (800, 0.001): (5.416597e-01, 6.031921e+12, 2.299914e+11),
 }
 
 
@@ -88,9 +92,7 @@ class TestGeometry(unittest.TestCase):
     def test_screw_grid(self):
         edge = f.init_grid(600, 6e-4, PARAMS_AL, "edge")
         screw = f.init_grid(600, 6e-4, PARAMS_AL, "screw")
-        h_spon_e, h_hat_e = edge[2], edge[3]
-        h_spon_s, h_hat_s = screw[2], screw[3]
-        self.assertEqual(h_spon_s, h_spon_e)  # equal placeholder factors
+        h_hat_e, h_hat_s = edge[3], screw[3]
         np.testing.assert_allclose(h_hat_s / h_hat_e, 1.0 - PARAMS_AL["nu"])
 
 
