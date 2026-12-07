@@ -74,19 +74,7 @@ def compute_kinetics(rho_sgl, chi, T, grid_data, p):
 
     gamma_dot = p["f_mob"] * rho_sgl * b * v_g  # Eq. 13
 
-    D_SD = p["D0"] * np.exp(-p["Q_SD"] / (k_B * T))
-
-    v_c1 = p["A_prime"] / (2 * np.pi * (1 - p["nu"]))
-    v_c2 = np.exp((-1 * G * b**3) / (10 * k_B * T)) + (
-        2 * (N_g - 1) * Lambda * b * rho_tot
-    ) / (N_g)
-
-    # v_c3 = (p['gamma_SF']**2*D_SD*b*np.log(delta))/(G*k_B*T*(h_u-h_l)) #
-    v_c3 = (p["gamma_SF"] ** 2 * D_SD * b * np.log(h_u / h_l)) / (
-        G * k_B * T * (h_u - h_l)
-    )
-
-    v_c = v_c1 * v_c2 * v_c3  # Eq. 10
+    v_c = avg_climb_velocity(h_l, h_u, T, G, p)
 
     return rho_dip, rho_tot, Lambda, v_g, gamma_dot, v_c
 
