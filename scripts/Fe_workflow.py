@@ -4,6 +4,7 @@ Run from the project folder with:
     .venv/bin/python scripts/Fe_workflow.py        # all plots
     .venv/bin/python scripts/Fe_workflow.py 1      # mobility laws only
     .venv/bin/python scripts/Fe_workflow.py 2      # dipole distribution only
+    .venv/bin/python scripts/Fe_workflow.py 3      # velocity comparison only
 """
 
 import argparse
@@ -102,14 +103,48 @@ def plot_2(p):
     fig.savefig(OUTPUT_PATH / "dipole_distribution.png", dpi=200)
 
 
+def plot_3(p):
+    """Glide, climb and cross-slip velocities against temperature."""
+    temperatures = np.linspace(500, 1000, 100)  # [K]
+    tau_eff = 1e6      # effective stress driving glide [Pa]
+    h = 10e-9          # dipole height for climb and cross-slip [m]
+    rho_sgl = 7e12     # fixed dislocation structure [1/m^2]
+    rho_dip = 7e12
+
+    L = funcs.calc_ell0(rho_sgl, rho_dip, p["N_g"])  # segment length, as in the model
+
+    v_edge, v_screw, v_climb, v_cross = [], [], [], []
+    for T in temperatures:
+        G = funcs.g_modulus(T, p)
+        v_edge.append(funcs.avg_glide_velocity(tau_eff, T, rho_sgl, rho_dip, G, p, "edge"))
+        v_screw.append(funcs.avg_glide_velocity(tau_eff, T, rho_sgl, rho_dip, G, p, "screw"))
+        # A very narrow bin around h gives the climb velocity at that height
+        v_climb.append(funcs.avg_climb_velocity(0.999 * h, 1.001 * h, T, G, p))
+        v_cross.append(funcs.avg_crossslip_velocity(np.array([h]), T, G, L, p)[0])
+
+    fig, ax = plt.subplots(figsize=(7, 5))
+    ax.semilogy(temperatures, v_edge, "-", color="C0", label="edge glide")
+    ax.semilogy(temperatures, v_screw, "--", color="C3", label="screw glide")
+    ax.semilogy(temperatures, v_climb, "-", color="C2", label="climb (edge dipoles)")
+    ax.semilogy(temperatures, v_cross, "-", color="C1", label="cross-slip (screw dipoles)")
+
+    ax.set_xlabel("temperature [K]")
+    ax.set_ylabel("velocity [m/s]")
+    ax.set_title(rf"glide: $\tau_{{eff}}$ = {tau_eff / 1e6:g} MPa;  "
+                 rf"climb, cross-slip: h = {h * 1e9:g} nm", fontsize=10)
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(OUTPUT_PATH / "velocities.png", dpi=200)
+
+
 # Add new plot functions here to make them available on the command line
-PLOTS = {"1": plot_1, "2": plot_2}
+PLOTS = {"1": plot_1, "2": plot_2, "3": plot_3}
 
 
 def main():
     parser = argparse.ArgumentParser(description="Plots for the alpha-Fe model.")
     parser.add_argument("plot", nargs="?", default="all", choices=["all", *PLOTS],
-                        help="1: mobility laws, 2: dipole distribution (default: all)")
+                        help="1: mobility laws, 2: dipole distribution, 3: velocities (default: all)")
     args = parser.parse_args()
 
     p = funcs.load_params()
