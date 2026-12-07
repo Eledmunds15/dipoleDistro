@@ -44,6 +44,10 @@ PARAMS_BCC = {
     "a0": 1.0,
     "a1": 0.0,
 
+    # Spontaneous annihilation distances, in units of b (PLACEHOLDERS)
+    "h_spon_factor_e": 6.0,
+    "h_spon_factor_s": 6.0,
+
     # Damping Factor
     "damp_fac": 0.9,
 }

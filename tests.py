@@ -23,7 +23,8 @@ PARAMS_AL = {
     "F_hat_box": 0.8e-9,
     "N_g": 3,
     "N_dip": 32,
-    "h_spon_factor": 6.0,
+    "h_spon_factor_e": 6.0,
+    "h_spon_factor_s": 6.0,  # PLACEHOLDER
     "k_Lambda": 30.0,
     "f_mob": 1e-4,
     "alpha": 0.19,
@@ -83,6 +84,14 @@ class TestGeometry(unittest.TestCase):
     def test_mean_free_path_scaling(self):
         ratio = f.mean_free_path(1e12, self.p) / f.mean_free_path(4e12, self.p)
         self.assertAlmostEqual(ratio, 2.0)
+
+    def test_screw_grid(self):
+        edge = f.init_grid(600, 6e-4, PARAMS_AL, "edge")
+        screw = f.init_grid(600, 6e-4, PARAMS_AL, "screw")
+        h_spon_e, h_hat_e = edge[2], edge[3]
+        h_spon_s, h_hat_s = screw[2], screw[3]
+        self.assertEqual(h_spon_s, h_spon_e)  # equal placeholder factors
+        np.testing.assert_allclose(h_hat_s / h_hat_e, 1.0 - PARAMS_AL["nu"])
 
 
 class TestGlide(unittest.TestCase):

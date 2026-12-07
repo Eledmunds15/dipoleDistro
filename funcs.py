@@ -6,8 +6,9 @@ from scipy.optimize import root
 # Main Loop
 # ==============================================================================
 
-def init_grid(T, sigma_over_G, p):
-    """Compute temperature dependent shear modulus and initialise the grid for dipole distribution"""
+def init_grid(T, sigma_over_G, p, character="edge"):
+    """Compute temperature dependent shear modulus and initialise the dipole height grid
+    for one character, "edge" or "screw"."""
 
     G = g_modulus(T, p)
     b = p["b"]
@@ -16,8 +17,8 @@ def init_grid(T, sigma_over_G, p):
 
     tau = sigma / p["M"]
 
-    h_spon = p["h_spon_factor"] * b
-    h_hat = dipole_capture_height(tau, G, p, "edge")
+    h_hat = dipole_capture_height(tau, G, p, character)  # also rejects a bad character
+    h_spon = p["h_spon_factor_e" if character == "edge" else "h_spon_factor_s"] * b
 
     if h_hat <= h_spon:
         raise ValueError(f"Applied stress {sigma}Pa exceeds dipole stability")
