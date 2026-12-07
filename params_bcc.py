@@ -14,15 +14,20 @@ PARAMS_BCC = {
     # ==========================================================================
     # Experiment / handbooks
     # ==========================================================================
-    # Elasticity
-    "G_300": 80e9,                 # shear modulus at 300 K [Pa]
-    "G_T_coeff": 0.5,              # -(T_m/G_300) dG/dT
-    "T_m": 1800.0,                 # melting temperature [K]
-    "nu": 0.29,                    # Poisson's ratio
+    # G_300, G_T_coeff, T_m, D0 and Q_SD_eV from Frost & Ashby (1982),
+    # Deformation-Mechanism Maps, Table 8.1 (ferromagnetic alpha-Fe).
+    # The table adds a non-linear modulus correction above 573 K, which is
+    # not implemented here.
 
-    # Self-diffusion
+    # Elasticity
+    "G_300": 64e9,                 # shear modulus at 300 K [Pa]
+    "G_T_coeff": 0.81,             # -(T_m/G_300) dG/dT
+    "T_m": 1810.0,                 # melting temperature [K]
+    "nu": 0.29,                    # Poisson's ratio (not yet sourced)
+
+    # Self-diffusion (lattice)
     "D0": 2e-4,                    # pre-exponential [m^2/s]
-    "Q_SD_eV": 2.7,                # activation energy [eV]
+    "Q_SD_eV": 2.6,                # activation energy [eV], 251 kJ/mol
 
     # ==========================================================================
     # Atomistics (MD, NEB, DFT)
