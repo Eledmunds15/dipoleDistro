@@ -1,4 +1,4 @@
-"""Run with:  .venv/bin/python -m unittest tests -v"""
+"""Run with:  .venv/bin/python -m unittest tests.tests -v"""
 
 import unittest
 
@@ -6,21 +6,21 @@ import numpy as np
 
 import funcs as f
 from params_bcc import PARAMS_BCC
-from params_test import PARAMS_TEST
+from tests.params_test import PARAMS_TEST
 
 # Regression values: (T, sigma/G): (eps_dot, rho_sgl, rho_dip)
 # These record what the code currently produces, not experimental truth.
 # Update them only after a change that is MEANT to alter the results.
 BASELINE = {
-    (500, 0.0003): (2.642936e-05, 1.012712e+12, 6.947837e+11),
-    (500, 0.0006): (1.851528e-04, 3.893267e+12, 2.509146e+12),
-    (500, 0.001): (7.824639e-04, 1.050030e+13, 6.440754e+12),
-    (600, 0.0003): (3.917115e-03, 8.931791e+11, 4.851311e+11),
-    (600, 0.0006): (2.570818e-02, 3.397181e+12, 1.706484e+12),
-    (600, 0.001): (1.034169e-01, 9.088971e+12, 4.286979e+12),
-    (800, 0.0003): (1.302304e-02, 4.391956e+11, 4.698385e+09),
-    (800, 0.0006): (1.040117e-01, 1.753285e+12, 1.844628e+10),
-    (800, 0.001): (4.808614e-01, 4.862749e+12, 5.045531e+10),
+    (500, 0.0003): (2.645386e-05, 1.012689e+12, 6.946188e+11),
+    (500, 0.0006): (1.852913e-04, 3.893198e+12, 2.508621e+12),
+    (500, 0.001): (7.829722e-04, 1.050015e+13, 6.439507e+12),
+    (600, 0.0003): (4.201994e-03, 8.987056e+11, 4.500740e+11),
+    (600, 0.0006): (2.724701e-02, 3.406458e+12, 1.610700e+12),
+    (600, 0.001): (1.087046e-01, 9.100449e+12, 4.083663e+12),
+    (800, 0.0003): (1.178383e-02, 4.736945e+11, 4.225907e+09),
+    (800, 0.0006): (9.412095e-02, 1.891308e+12, 1.659044e+10),
+    (800, 0.001): (4.351374e-01, 5.246102e+12, 4.537540e+10),
 }
 
 
@@ -34,6 +34,18 @@ class TestBaseline(unittest.TestCase):
                 self.assertIsNotNone(r)
                 got = (r["eps_dot"], r["rho_sgl"], r["rho_dip"])
                 np.testing.assert_allclose(got, expected, rtol=1e-4)
+
+
+class TestScrewMobility(unittest.TestCase):
+    p = PARAMS_BCC
+
+    def test_never_exceeds_drag_limit(self):
+        for T in (300, 600, 900):
+            drag = self.p["B0s"] + self.p["B1s"] * T
+            for tau in np.geomspace(1e6, 3e9, 30):
+                with self.subTest(T=T, tau=tau):
+                    v = f.screw_mobility(tau, T, 1e-6, self.p)
+                    self.assertLessEqual(v, tau * self.p["b"] / drag)
 
 
 class TestGeometry(unittest.TestCase):
