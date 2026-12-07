@@ -229,6 +229,11 @@ def g_modulus(T, p):
     return p["G_300"] * (1.0 - 0.5 * (T - 300.0) / p["T_m"])
 
 def edge_mobility(tau_eff, T, p):
+    """Edge dislocation velocity [m/s], Po et al. (2016), Eqs. 3, 4.
+
+    tau_eff : resolved shear stress on the {110} glide plane [Pa]
+    T       : temperature [K]
+    """
 
     B = p['B0e'] + p['B1e']*T
 
