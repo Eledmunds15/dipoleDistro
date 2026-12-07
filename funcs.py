@@ -17,7 +17,7 @@ def init_grid(T, sigma_over_G, p):
     tau = sigma / p["M"]
 
     h_spon = p["h_spon_factor"] * b
-    h_hat = (G * b) / (8.0 * np.pi * (1.0 - p["nu"]) * tau)
+    h_hat = dipole_capture_height(tau, G, p, "edge")
 
     if h_hat <= h_spon:
         raise ValueError(f"Applied stress {sigma}Pa exceeds dipole stability")
@@ -227,6 +227,21 @@ def find_steady_state(T, sig_over_G, p, u_guess=None, t_end=1e10, verbose=False)
 def g_modulus(T, p):
     """H.J. Frost, M.F. Ashby, Deformation-Mechanism Maps, Pergamon  Press, Oxford, 1982"""
     return p["G_300"] * (1.0 - 0.5 * (T - 300.0) / p["T_m"])
+
+def dipole_capture_height(tau, G, p, character):
+    """Largest stable dipole glide plane separation [m], Roters (2011), Eq. 4.31.
+
+    tau       : resolved shear stress [Pa]
+    G         : shear modulus [Pa]
+    character : "edge" (Eq. 4.31a) or "screw" (Eq. 4.31b)
+    """
+    h_hat = (G * p["b"]) / (8.0 * np.pi * np.abs(tau))
+
+    if character == "edge":
+        return h_hat / (1.0 - p["nu"])
+    if character == "screw":
+        return h_hat
+    raise ValueError(f"character must be 'edge' or 'screw', got {character!r}")
 
 def edge_mobility(tau_eff, T, p):
     """Edge dislocation velocity [m/s], Po et al. (2016), Eqs. 3, 4.
