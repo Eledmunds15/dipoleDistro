@@ -62,14 +62,50 @@ def plot_1(p):
     fig.savefig(OUTPUT_PATH / "mobility_laws.png", dpi=200)
 
 
+def plot_2(p):
+    """Steady-state dipole height distributions, edge and screw."""
+    T = 800                       # [K]
+    stresses = [15e6, 30e6, 60e6]  # applied stress [Pa]
+
+    fig, axes = plt.subplots(1, 2, figsize=(11, 5), sharex=True, sharey=True)
+
+    for i, stress in enumerate(stresses):
+        result = funcs.find_steady_state(T, stress / funcs.g_modulus(T, p), p)
+        if result is None:
+            print(f"No steady state at {stress / 1e6:.0f} MPa")
+            continue
+
+        for ax, c in zip(axes, ("e", "s")):  # edge, screw
+            grid = result[f"grid_{c}"]
+            h_min, h_max, h_l, h_u = grid[2], grid[3], grid[5], grid[6]
+            edges = np.append(h_l, h_u[-1]) * 1e9  # bin edges [nm]
+
+            ax.stairs(result[f"chi_{c}"], edges, baseline=None, lw=2, color=f"C{i}",
+                      label=f"{stress / 1e6:.0f} MPa")
+            ax.axvline(h_max * 1e9, color=f"C{i}", ls="-.", lw=0.8)  # largest stable height
+
+    for ax, c, title in zip(axes, ("e", "s"), ("edge", "screw")):
+        h_min = p[f"d_min_factor_{c}"] * p["b"]
+        ax.axvline(h_min * 1e9, color="k", ls="--", lw=0.8)  # spontaneous annihilation
+        ax.set_xscale("log")
+        ax.set_yscale("log")
+        ax.set_xlabel("dipole height h [nm]")
+        ax.set_title(f"{title}, {T} K")
+
+    axes[0].set_ylabel(r"$\chi$ [m$^{-3}$]")
+    axes[0].legend(title="applied stress\n(-- min, -. max height)")
+    fig.tight_layout()
+    fig.savefig(OUTPUT_PATH / "dipole_distribution.png", dpi=200)
+
+
 def main():
     p = funcs.load_params()
     OUTPUT_PATH.mkdir(parents=True, exist_ok=True)
 
     plot_1(p)
+    plot_2(p)
 
     print(f"Figures saved to {OUTPUT_PATH}")
-    plt.show()
 
 
 if __name__ == "__main__":
