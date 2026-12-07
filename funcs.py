@@ -51,26 +51,8 @@ def compute_kinetics(rho_sgl, chi, T, grid_data, p):
     # Effective thermal stress
     tau_eff = max(tau - p["alpha"] * G * b * (rho_tot) ** 0.5, 0)
 
-    # Calculate the glide velocity
-    if tau_eff <= 0.0:
-        v_g = 0.0
-    else:
-        ell0_sq = 1.0 / ((rho_sgl + 0.5 * rho_dip) * (N_g - 1) / N_g)
-        ell0 = ell0_sq**0.5
-
-        ell = ell0 * ((G * b) / (tau_eff * ell0)) ** (1 / 3)
-
-        delta_x = b  # width of forest dislocation is equal to burgers vector
-        delta_G0 = p["F_hat_box"] * delta_x
-
-        v_g1 = p["nu_g"] * (ell0_sq / ell) * np.exp((-1 * delta_G0) / (k_B * T))
-        # v_g2 = np.exp((tau_eff*b*ell*delta_x)/(k_B*T))-(np.exp((tau_eff*b)/(k_B*T))*(ell*delta_x-ell0_sq))
-        v_g2 = np.exp(tau_eff * b * ell * delta_x / (k_B * T)) - np.exp(
-            tau_eff * b * (ell * delta_x - ell0_sq) / (k_B * T)
-        )
-
-        v_g = v_g1 * v_g2  # Eq. 11
-        v_g = max(v_g, 0.0)  # Make sure that glide velocity can't be negative
+    # Calculate the glide velocity (edge only until screw populations are added)
+    v_g = avg_glide_velocity(tau_eff, T, rho_sgl, rho_dip, G, p, "edge")
 
     gamma_dot = p["f_mob"] * rho_sgl * b * v_g  # Eq. 13
 
@@ -332,6 +314,7 @@ def avg_glide_velocity(tau_eff, T, rho_sgl, rho_dip, G, p, character):
 
     delta_x = b                                   # box obstacle width
     dG = p["F_hat_box"] * delta_x - tau_eff * b * ell * delta_x  # Eqs. 2.57, 2.59
+    dG = max(dG, 0.0)  # barrier cannot be negative (guard, not in Eisenlohr)
 
     # Net release rate (forward minus backward jumps), Eq. 2.58
     nu_surmount = p["nu_g"] * np.exp(-dG / (k_B * T)) * -np.expm1(
