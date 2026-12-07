@@ -1,8 +1,12 @@
 """Workflow for alpha-Fe
 
-Run from the project folder with:  .venv/bin/python scripts/Fe_workflow.py
+Run from the project folder with:
+    .venv/bin/python scripts/Fe_workflow.py        # all plots
+    .venv/bin/python scripts/Fe_workflow.py 1      # mobility laws only
+    .venv/bin/python scripts/Fe_workflow.py 2      # dipole distribution only
 """
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -98,12 +102,22 @@ def plot_2(p):
     fig.savefig(OUTPUT_PATH / "dipole_distribution.png", dpi=200)
 
 
+# Add new plot functions here to make them available on the command line
+PLOTS = {"1": plot_1, "2": plot_2}
+
+
 def main():
+    parser = argparse.ArgumentParser(description="Plots for the alpha-Fe model.")
+    parser.add_argument("plot", nargs="?", default="all", choices=["all", *PLOTS],
+                        help="1: mobility laws, 2: dipole distribution (default: all)")
+    args = parser.parse_args()
+
     p = funcs.load_params()
     OUTPUT_PATH.mkdir(parents=True, exist_ok=True)
 
-    plot_1(p)
-    plot_2(p)
+    selected = PLOTS if args.plot == "all" else [args.plot]
+    for key in selected:
+        PLOTS[key](p)
 
     print(f"Figures saved to {OUTPUT_PATH}")
 
