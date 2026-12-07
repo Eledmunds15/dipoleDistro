@@ -43,4 +43,7 @@ PARAMS_BCC = {
     "q_kink": 1.5,
     "a0": 1.0,
     "a1": 0.0,
+
+    # Damping Factor
+    "damp_fac": 0.9,
 }

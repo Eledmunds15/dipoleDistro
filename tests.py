@@ -28,9 +28,13 @@ PARAMS_AL = {
     "f_mob": 1e-4,
     "alpha": 0.19,
     "A_prime": 1e3,
+    
     # Edge drag: PLACEHOLDERS, not sourced values for Al
     "B0e": 0.0,
     "B1e": 6e-8,
+
+    # Damping Factor
+    "damp_fac": 0.9,
 }
 
 # Regression values: (T, sigma/G): (eps_dot, rho_sgl, rho_dip)

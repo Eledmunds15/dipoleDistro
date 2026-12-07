@@ -62,50 +62,13 @@ def compute_kinetics(rho_sgl, chi, T, grid_data, p):
 
 
 def compute_dydt(rho_sgl, chi, T, grid_data, p):
-    """Time derivatives of rho_sgl and chi_i (Eqs. 6-7, discretized as in Appendix A)."""
-    G, tau, h_spon, h_hat, delta, h_l, h_u, dh, sigma = grid_data
-    b, N_g = p["b"], p["N_g"]
-    a = 0.9  # damping factor (footnote 2)
-
+    """Time derivatives of rho_sgl and chi_i for the current (edge) population."""
     rho_dip, rho_tot, Lambda, v_g, gamma_dot, v_c = compute_kinetics(
         rho_sgl, chi, T, grid_data, p
     )
+    gen_rate = gamma_dot / (p["b"] * Lambda)
 
-    pref = 2.0 * gamma_dot / (b * N_g)  # common glide prefactor 2*gamma_dot/(b N_g)
-
-    # Bin edges in reduced height r = h/h_hat
-    r_u = h_u / h_hat
-    r_l = h_l / h_hat
-    dr = r_u - r_l
-    dln = np.log((1.0 - a * r_u) / (1.0 - a * r_l))  # Δ ln(1 - a r) across each bin
-
-    # ---------- chi_i : glide-induced reactions (Eq. 6 bracket, bin-averaged) ----------
-    bin_rho = chi * dh  # dipole density in each bin
-    wider = np.cumsum(bin_rho[::-1])[::-1] - bin_rho  # sum over k > i
-    exchange_gain = wider + 0.5 * bin_rho  # <∫_h^ĥ chi dh'> over bin i
-
-    # <h / (1 - a h/ĥ)> over bin i  = exchange loss + decomposition loss
-    h_eff = h_hat * (-1.0 / a - dln / (a**2 * dr))
-
-    dchi_glide = pref * (rho_sgl + exchange_gain - chi * h_eff)
-
-    # ---------- chi_i : climb (upwind flux toward smaller h) ----------
-    flux = chi * v_c  # flux through lower edge of bin i
-    flux_in = np.append(flux[1:], 0.0)  # from bin i+1; nothing above ĥ
-    dchi_climb = 2.0 * (flux_in - flux) / dh  # outflow of bin 1 = annihilation
-
-    dchi_dt = dchi_glide + dchi_climb
-
-    # ---------- rho_sgl (Eq. 7) ----------
-    gen = N_g / (2.0 * Lambda)  # generation
-    form = -h_hat * rho_sgl  # dipole formation
-    # ∫_bin r (1/(1 - a r) - 1) dr, times ĥ² to return to h
-    w = -(dr / a + dln / a**2 + 0.5 * (r_u**2 - r_l**2))
-    decomp = h_hat**2 * np.sum(chi * w)  # decomposition -> singles
-
-    drho_sgl_dt = pref * (gen + form + decomp)
-
-    return drho_sgl_dt, dchi_dt
+    return population_rates(rho_sgl, chi, grid_data, gamma_dot, gen_rate, v_c, p)
 
 
 def find_steady_state(T, sig_over_G, p, u_guess=None, t_end=1e10, verbose=False):
@@ -189,6 +152,47 @@ def find_steady_state(T, sig_over_G, p, u_guess=None, t_end=1e10, verbose=False)
         grid=grid,
         sigma=sigma,
     )
+
+# ==============================================================================
+# Population Balance
+# ==============================================================================
+
+def population_rates(rho_sgl, chi, grid_data, gamma_dot, gen_rate, v_c, p):
+    G, tau, h_spon, h_hat, delta, h_l, h_u, dh, sigma = grid_data
+
+    a = p["damp_fac"]  # damping factor (footnote 2)
+
+    pref = 2.0 * gamma_dot / (p["b"] * p["N_g"])
+
+    # Bin edges in reduced height r = h/h_hat
+    r_u = h_u / h_hat
+    r_l = h_l / h_hat
+    dr = r_u - r_l
+    dln = np.log((1.0 - a * r_u) / (1.0 - a * r_l))  # Δ ln(1 - a r) across each bin
+
+    # ---------- chi_i : glide-induced reactions (Eq. 6 bracket, bin-averaged) ----------
+    bin_rho = chi * dh  # dipole density in each bin
+    wider = np.cumsum(bin_rho[::-1])[::-1] - bin_rho  # sum over k > i
+    exchange_gain = wider + 0.5 * bin_rho  # <∫_h^ĥ chi dh'> over bin i
+
+    # <h / (1 - a h/ĥ)> over bin i  = exchange loss + decomposition loss
+    h_eff = h_hat * (-1.0 / a - dln / (a**2 * dr))
+
+    dchi_glide = pref * (rho_sgl + exchange_gain - chi * h_eff)
+
+    if v_c is None:                     # screw: no climb
+        dchi_climb = 0.0
+    else:
+        flux = chi * v_c
+        flux_in = np.append(flux[1:], 0.0)
+        dchi_climb = 2.0 * (flux_in - flux) / dh
+
+    form = -h_hat * rho_sgl  # dipole formation
+    w = -(dr / a + dln / a**2 + 0.5 * (r_u**2 - r_l**2))
+    decomp = h_hat**2 * np.sum(chi * w)  # decomposition -> singles
+
+    drho_sgl_dt = gen_rate + pref * (form + decomp)
+    return drho_sgl_dt, dchi_glide + dchi_climb
 
 # ==============================================================================
 # Physics Equations
