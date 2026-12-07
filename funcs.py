@@ -46,7 +46,7 @@ def compute_kinetics(rho_sgl, chi, T, grid_data, p):
     rho_tot = rho_sgl + rho_dip
 
     # Mean Free Path
-    Lambda = p["k_Lambda"] * (rho_tot**-0.5)  # Eq. 8
+    Lambda = mean_free_path(rho_tot, p)
 
     # Effective thermal stress
     tau_eff = max(tau - p["alpha"] * G * b * (rho_tot) ** 0.5, 0)
@@ -242,6 +242,15 @@ def dipole_capture_height(tau, G, p, character):
     if character == "screw":
         return h_hat
     raise ValueError(f"character must be 'edge' or 'screw', got {character!r}")
+
+def mean_free_path(rho_tot, p):
+    """Mean-field dislocation mean free path [m], Eisenlohr 2004, Eq. 2.16.
+
+    rho_tot : total dislocation density, all characters, singles and dipoles [m^-2]
+    """
+    rho_forest = (p["N_g"] - 1) / p["N_g"] * rho_tot
+
+    return p["k_Lambda"] / np.sqrt(rho_forest)
 
 def edge_mobility(tau_eff, T, p):
     """Edge dislocation velocity [m/s], Po et al. (2016), Eqs. 3, 4.
