@@ -228,3 +228,8 @@ def g_modulus(T, p):
     """H.J. Frost, M.F. Ashby, Deformation-Mechanism Maps, Pergamon  Press, Oxford, 1982"""
     return p["G_300"] * (1.0 - 0.5 * (T - 300.0) / p["T_m"])
 
+def edge_mobility(tau_eff, T, p):
+
+    B = p['B0e'] + p['B1e']*T
+
+    return tau_eff * p['b'] / B # Eq 5. Po et al
