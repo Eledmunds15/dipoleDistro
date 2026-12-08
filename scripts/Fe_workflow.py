@@ -28,6 +28,8 @@ sys.path.append(str(Path(__file__).resolve().parent.parent))
 import funcs
 
 OUTPUT_PATH = Path(__file__).resolve().parent.parent / "output" / "output_Fe"
+CADEK_PATH = Path(__file__).resolve().parent.parent / "experiments" / "CadekCreepAlphaIron"
+KGF_PER_MM2 = 9.80665e6  # 1 kgf/mm^2 [Pa]
 
 
 def plot_1(p):
@@ -184,7 +186,7 @@ def strain_rate(T, sig_over_G, p):
 
 
 def plot_4(p):
-    """Normalised steady-state strain rate against stress."""
+    """Normalised steady-state strain rate against stress, with experiments."""
     temperatures = [600, 700, 800, 900, 1000]                   # [K]
     sig_over_G = np.logspace(-4, np.log10(5e-3), 15)
 
@@ -206,9 +208,14 @@ def plot_4(p):
         print(f"T = {T} K: solved {np.isfinite(rates[i]).sum()} of {len(sig_over_G)}")
         ax.loglog(sig_over_G, normalise(T, rates[i]), "-", color=f"C{i}", label=f"{T} K")
 
+        # Cadek and Milicka (1968), Fig. 5: tensile stress [kgf/mm^2], strain rate [1/s]
+        stress, eps_dot = np.loadtxt(CADEK_PATH / f"fig5_{T}.csv", delimiter=",", unpack=True)
+        ax.loglog(stress * KGF_PER_MM2 / funcs.g_modulus(T, p), normalise(T, eps_dot),
+                  "o", ms=4, color=f"C{i}")
+
     ax.set_xlabel(r"$\sigma / G$")
     ax.set_ylabel(r"$\dot{\varepsilon}_s k_B T / (D_{SD} G b)$")
-    ax.legend()
+    ax.legend(title="lines: model\npoints: Cadek and Milicka")
     fig.tight_layout()
     fig.savefig(OUTPUT_PATH / "creep_rate.png", dpi=200)
 
