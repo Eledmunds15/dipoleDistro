@@ -108,8 +108,40 @@ def plot_2(p):
     axes[0].set_ylabel(r"$\chi$ [m$^{-3}$]")
     axes[0].legend(title="applied stress\n(-- min, -. max height)")
     fig.tight_layout()
-    fig.savefig(OUTPUT_PATH / "dipole_distribution.png", dpi=200)
+    fig.savefig(OUTPUT_PATH / f"dipole_distribution_{T}.png", dpi=200)
 
+    T = 300                       # [K]
+    stresses = [150e6, 300e6, 600e6]  # applied stress [Pa]
+
+    fig, axes = plt.subplots(1, 2, figsize=(11, 5), sharex=True, sharey=True)
+
+    for i, stress in enumerate(stresses):
+        result = funcs.find_steady_state(T, stress / funcs.g_modulus(T, p), p)
+        if result is None:
+            print(f"No steady state at {stress / 1e6:.0f} MPa")
+            continue
+
+        for ax, c in zip(axes, ("e", "s")):  # edge, screw
+            grid = result[f"grid_{c}"]
+            h_min, h_max, h_l, h_u = grid[2], grid[3], grid[5], grid[6]
+            edges = np.append(h_l, h_u[-1]) * 1e9  # bin edges [nm]
+
+            ax.stairs(result[f"chi_{c}"], edges, baseline=None, lw=2, color=f"C{i}",
+                        label=f"{stress / 1e6:.0f} MPa")
+            ax.axvline(h_max * 1e9, color=f"C{i}", ls="-.", lw=0.8)  # largest stable height
+
+    for ax, c, title in zip(axes, ("e", "s"), ("edge", "screw")):
+        h_min = p[f"d_min_factor_{c}"] * p["b"]
+        ax.axvline(h_min * 1e9, color="k", ls="--", lw=0.8)  # spontaneous annihilation
+        ax.set_xscale("log")
+        ax.set_yscale("log")
+        ax.set_xlabel("dipole height h [nm]")
+        ax.set_title(f"{title}, {T} K")
+
+    axes[0].set_ylabel(r"$\chi$ [m$^{-3}$]")
+    axes[0].legend(title="applied stress\n(-- min, -. max height)")
+    fig.tight_layout()
+    fig.savefig(OUTPUT_PATH / f"dipole_distribution_{T}.png", dpi=200)
 
 def plot_3(p):
     """Glide, climb and cross-slip velocities against temperature."""
